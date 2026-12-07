@@ -1,0 +1,24 @@
+# Render config — "New → Blueprint" (or `render deploy` / `render Blueprints`)
+# deploys this whole app from the repo.
+#
+# Env vars set here are a baseline for the free hobby tier; you can also add
+# or override them in the Render dashboard under your service's "Environment".
+#
+#   MAIL_CONFIG  (secret)  Full mail-config.json contents as one line. The
+#                          startup command writes it to disk, so the server
+#                          picks up your real Gmail relay without the file
+#                          ever being in the repo.
+#                          Format:  {"mode":"smtp","from":"NexaMart <you@gmail.com>","smtp":{"host":"smtp.gmail.com","port":465,"secure":true,"auth":{"user":"you@gmail.com","pass":"XXXX XXXX XXXX XXXX"}}}
+#   PUBLIC_URL            Your live URL, e.g. https://nexamart.onrender.com
+#                          — used for the "Confirm my email" link in OTP emails.
+#                          (Set this to your exact service URL after deploying.)
+
+services:
+  - type: web
+    name: nexamart
+    runtime: node
+    plan: free
+    # Render only exposes $PORT for web services; the server listens on it.
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: node -e "var fs=require('fs');if(process.env.MAIL_CONFIG)fs.writeFileSync('mail-config.json',process.env.MAIL_CONFIG)" && node server.js
+    healthCheckPath: /

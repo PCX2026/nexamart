@@ -1,0 +1,289 @@
+// NexaMart server — static files + real email OTP relay. Run: node server.js → http://localhost:8899
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+let nodemailer = null;
+try { nodemailer = require('nodemailer'); } catch (e) { /* mail API degrades to error, client falls back */ }
+
+const ROOT = path.join(__dirname, 'site');
+
+/* ===== Product database (SQLite, built into Node 22.5+) =====
+   All products live in products.db next to server.js. The table is seeded
+   automatically on first boot from scrape/products.json + scrape/products2.json.
+   The client pulls the full list from GET /api/products and falls back to the
+   embedded products.js if the API is unavailable. */
+const { DatabaseSync } = require('node:sqlite');
+const DB_PATH = path.join(__dirname, 'products.db');
+const db = new DatabaseSync(DB_PATH);
+db.exec(`CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY, name TEXT, url TEXT, slug TEXT, image TEXT,
+  price INTEGER, price_old INTEGER, save TEXT, description TEXT,
+  category TEXT, image_local TEXT, brand TEXT, features TEXT,
+  warranty TEXT, stock TEXT, model TEXT
+)`);
+(function seedProducts() {
+  const { c } = db.prepare('SELECT COUNT(*) c FROM products').get();
+  if (c > 0) { console.log(`[db] products table has ${c} products (seed skipped)`); return; }
+  let rows = [];
+  for (const rel of ['scrape/products.json', 'scrape/products2.json']) {
+    try { rows = rows.concat(JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'))); }
+    catch (e) { console.log(`[db] seed: could not read ${rel}: ${e.message}`); }
+  }
+  const ins = db.prepare(`INSERT OR REPLACE INTO products
+    (id,name,url,slug,image,price,price_old,save,description,category,image_local,brand,features,warranty,stock,model)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  db.exec('BEGIN');
+  for (const p of rows) {
+    ins.run(
+      String(p.id || p.slug || p.name || ''), p.name ?? '', p.url ?? '', p.slug ?? '', p.image ?? '',
+      p.price ?? null, p.price_old ?? null, p.save ?? '', p.description ?? '',
+      p.category ?? '', p.image_local ?? '', p.brand ?? '',
+      p.features ? JSON.stringify(p.features) : '', p.warranty ?? '', p.stock ?? '', p.model ?? ''
+    );
+  }
+  db.exec('COMMIT');
+  console.log(`[db] seeded ${rows.length} products into products.db`);
+})();
+
+function handleProducts(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  try {
+    const list = db.prepare('SELECT * FROM products').all().map(r => {
+      const o = {
+        id: r.id, name: r.name, url: r.url, slug: r.slug, image: r.image,
+        price: r.price, price_old: r.price_old, save: r.save,
+        description: r.description, category: r.category, image_local: r.image_local,
+      };
+      if (r.brand) o.brand = r.brand;
+      let feats = []; try { feats = JSON.parse(r.features || '[]'); } catch {}
+      if (feats.length) o.features = feats;
+      if (r.warranty) o.warranty = r.warranty;
+      if (r.stock) o.stock = r.stock;
+      if (r.model) o.model = r.model;
+      return o;
+    });
+    res.end(JSON.stringify(list));
+  } catch (e) {
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: e.message }));
+  }
+}
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+/* ===== Real mail relay =====
+   Optional config: put a `mail-config.json` in the project root (next to server.js):
+   {
+     "mode": "smtp",
+     "from": "NexaMart <you@gmail.com>",
+     "publicUrl": "http://localhost:8899",
+     "smtp": { "host": "smtp.gmail.com", "port": 465, "secure": true,
+                "auth": { "user": "you@gmail.com", "pass": "your-16-char-app-password" } }
+   }
+   Without that file it uses Ethereal (a free throwaway test relay) — real SMTP,
+   real inbox, zero setup. A "view inbox" URL is returned in the API response. */
+const CONFIG_PATH = path.join(__dirname, 'mail-config.json');
+function loadMailCfg() {
+  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { return {}; }
+}
+
+let cachedTransport = null;
+async function getTransport() {
+  if (!nodemailer) throw new Error('nodemailer is not installed (run: npm install nodemailer)');
+  const cfg = loadMailCfg();
+  if (cfg.mode === 'smtp' && cfg.smtp && cachedTransport === null) {
+    cachedTransport = nodemailer.createTransport({
+      host: cfg.smtp.host, port: cfg.smtp.port, secure: !!cfg.smtp.secure,
+      auth: cfg.smtp.auth || { user: cfg.smtp.user, pass: cfg.smtp.pass },
+    });
+    cachedTransport.via = 'smtp';
+    cachedTransport.from = cfg.from || cfg.smtp.user;
+    return cachedTransport;
+  }
+  // Ethereal throwaway relay — one account for the server's lifetime
+  if (cachedTransport === null) {
+    const acct = await nodemailer.createTestAccount();
+    cachedTransport = nodemailer.createTransport({
+      host: 'smtp.ethereal.email', port: 587, secure: false,
+      auth: { user: acct.user, pass: acct.pass },
+    });
+    cachedTransport.via = 'ethereal';
+    cachedTransport.from = 'NexaMart <' + acct.user + '>';
+  }
+  return cachedTransport;
+}
+
+const otpEmailHTML = (name, code, link) => `
+<!doctype html><html><body style="margin:0;background:#0e0f1a;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:480px;margin:24px auto;background:#161826;border-radius:16px;padding:32px;color:#e8e9f3">
+    <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#00d4b4,#7c6cff);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:#fff;margin-bottom:18px">N</div>
+    <h2 style="margin:0 0 8px;font-size:18px">Hi ${name || 'there'},</h2>
+    <p style="font-size:14px;line-height:1.6;color:#9ea0b8">Your NexaMart email verification code is</p>
+    <div style="font-size:34px;font-weight:bold;letter-spacing:10px;text-align:center;background:#0e0f1a;border-radius:12px;padding:14px;margin:16px 0;color:#37e6a5">${code}</div>
+    <p style="font-size:13px;line-height:1.6;color:#9ea0b8">It expires in <b>5 minutes</b>. If you didn't create a NexaMart account, you can ignore this message.</p>
+    <div style="margin-top:22px"><a href="${link}" style="display:inline-block;background:linear-gradient(135deg,#00d4b4,#7c6cff);color:#fff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:10px;font-size:14px">Confirm my email →</a></div>
+  </div>
+</body></html>`;
+
+// light per-IP rate limit on the mail relay
+const mailLog = new Map();
+function rateLimited(ip) {
+  const now = Date.now();
+  const hits = (mailLog.get(ip) || []).filter(t => now - t < 60000);
+  hits.push(now);
+  mailLog.set(ip, hits);
+  return hits.length > 5;
+}
+
+async function handleOtpSend(req, res) {
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  if (!nodemailer) return res.end(JSON.stringify({ ok: false, error: 'Mail relay not available on server — showing simulated email.' }));
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > 1e4) req.destroy(); });
+  req.on('end', async () => {
+    let d;
+    try { d = JSON.parse(body || '{}'); } catch { return res.end(JSON.stringify({ ok: false, error: 'Bad request.' })); }
+    const email = String(d.email || '').trim().toLowerCase();
+    const code = String(d.code || '');
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return res.end(JSON.stringify({ ok: false, error: 'Invalid email address.' }));
+    if (!/^\d{6}$/.test(code)) return res.end(JSON.stringify({ ok: false, error: 'Invalid code.' }));
+    const ip = req.socket.remoteAddress || 'unknown';
+    if (rateLimited(ip)) return res.end(JSON.stringify({ ok: false, error: 'Too many emails requested. Try again in a minute.' }));
+    try {
+      const t = await getTransport();
+      const cfg = loadMailCfg();
+      // In production, set the PUBLIC_URL env var to the live site (e.g. https://nexamart.onrender.com)
+      // so the "Confirm my email" link points at the real deployment, not localhost.
+      const base = String(process.env.PUBLIC_URL || cfg.publicUrl || 'http://localhost:8899').replace(/\/$/, '');
+      const link = base + '/#verify=' + encodeURIComponent(email);
+      const info = await t.sendMail({
+        from: t.from,
+        to: email,
+        subject: `Your NexaMart code: ${code}`,
+        html: otpEmailHTML(String(d.name || '').replace(/</g, '&lt;'), code, link),
+        text: `Your NexaMart email verification code is ${code}. It expires in 5 minutes.\nConfirm instantly: ${link}`,
+      });
+      console.log(`[mail] OTP → ${email} via ${t.via} (${info.response || info.messageId})`);
+      const out = { ok: true, via: t.via, messageId: info.messageId };
+      if (t.via === 'ethereal') out.inboxUrl = nodemailer.getTestMessageUrl(info);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      console.log(`[mail] OTP → ${email} FAILED: ${e.message}`);
+      res.end(JSON.stringify({ ok: false, error: 'Mail relay error: ' + e.message }));
+    }
+  });
+}
+
+/* ===== Customer notifications (order confirmation / cancellation) =====
+   POST /api/notify { kind: 'confirmed'|'cancelled', to, name, orderNo, items?, total?, delivery?, address?, phone?, reason? } */
+const mailCard = (title, body) => `
+<!doctype html><html><body style="margin:0;background:#0e0f1a;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:480px;margin:24px auto;background:#161826;border-radius:16px;padding:32px;color:#e8e9f3">
+    <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#00d4b4,#7c6cff);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:22px;color:#fff;margin-bottom:18px">N</div>
+    <h2 style="margin:0 0 10px;font-size:18px">${title}</h2>
+    ${body}
+  </div>
+</body></html>`;
+const esc = s => String(s == null ? '' : s).replace(/</g, '&lt;').replace(/&(?![a-z]+;)/g, '&amp;');
+const row = (k, v) => `<p style="margin:8px 0;font-size:14px"><span style="color:#9ea0b8">${k}</span> &nbsp; <b>${v}</b></p>`;
+
+async function handleNotify(req, res) {
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  if (!nodemailer) return res.end(JSON.stringify({ ok: false, error: 'Mail relay not available.' }));
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > 1e4) req.destroy(); });
+  req.on('end', async () => {
+    let d;
+    try { d = JSON.parse(body || '{}'); } catch { return res.end(JSON.stringify({ ok: false, error: 'Bad request.' })); }
+    const to = String(d.to || '').trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(to) || to.length > 254) return res.end(JSON.stringify({ ok: false, error: 'Invalid email address.' }));
+    const ip = req.socket.remoteAddress || 'unknown';
+    if (rateLimited(ip)) return res.end(JSON.stringify({ ok: false, error: 'Too many emails requested. Try again in a minute.' }));
+    try {
+      const t = await getTransport();
+      let subject, html;
+      if (d.kind === 'cancelled') {
+        subject = `NexaMart: your order ${esc(d.orderNo)} has been cancelled`;
+        html = mailCard(
+          `Order ${esc(d.orderNo)} was cancelled`,
+          `<p style="font-size:14px;line-height:1.6;color:#9ea0b8">Hi ${esc(d.name || 'there')},</p>
+           ${row('Order', esc(d.orderNo))}
+           ${d.reason ? row('Reason', esc(d.reason)) : ''}
+           <p style="font-size:14px;line-height:1.6;color:#9ea0b8">No payment has been collected — your order was <b style="color:#ff5d7a">cancelled</b>${d.reason ? '' : ' by the store'}. If you placed this order in error or need help, just reply to this message.</p>`
+        );
+      } else { // confirmed (default)
+        const b = esc(d.cardBrand ? d.cardBrand.charAt(0).toUpperCase() + d.cardBrand.slice(1) : 'Card');
+        let payLine, payNote;
+        if (d.payMethod === 'card') {
+          const bal = Number(d.balance || 0);
+          payLine = bal > 0
+            ? `${b} · ${esc(d.advanceLabel || '')} advance ${esc(d.advance ? '৳' + Number(d.advance).toLocaleString('en-US') : '')} paid · balance ৳${bal.toLocaleString('en-US')} payable on delivery`
+            : `${b} · fully prepaid (৳${Number(d.advance || 0).toLocaleString('en-US')})`;
+          payNote = bal > 0
+            ? `Your ${esc(d.advanceLabel || 'advance')} of ${esc(d.advance ? '৳' + Number(d.advance).toLocaleString('en-US') : 'the full amount')} was charged to your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''}. The courier will collect the remaining <b>৳${bal.toLocaleString('en-US')}</b> at delivery.`
+            : `Your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''} was charged in full — no balance is due at delivery.`;
+        } else {
+          payLine = 'Cash on Delivery';
+          payNote = 'Pay the courier in cash when your order arrives.';
+        }
+        subject = `NexaMart: order ${esc(d.orderNo)} confirmed ✓`;
+        html = mailCard(
+          `Order ${esc(d.orderNo)} confirmed!`,
+          `<p style="font-size:14px;line-height:1.6;color:#9ea0b8">Hi ${esc(d.name || 'there')}, thanks for your order. It's been placed and is being prepared.</p>
+           ${d.items ? row('Items', esc(d.items)) : ''}
+           ${row('Total', esc(d.total || ''))}${d.delivery ? ` &nbsp; <span style="color:#9ea0b8">(delivery ${esc(d.delivery)})</span>` : ''}
+           ${row('Payment', payLine)}
+           ${row('Delivering to', esc(d.address || ''))}
+           ${d.phone ? row('Phone', esc(d.phone)) : ''}
+           <p style="font-size:13px;line-height:1.6;color:#9ea0b8;margin-top:16px">${payNote} Track anytime from the NexaMart site with your order number.</p>`
+        );
+      }
+      const info = await t.sendMail({ from: t.from, to, subject, html, text: subject });
+      console.log(`[mail] notify (${d.kind}) → ${to} via ${t.via} (${info.messageId || 'ok'})`);
+      res.end(JSON.stringify({ ok: true, via: t.via, messageId: info.messageId }));
+    } catch (e) {
+      console.log(`[mail] notify → ${to} FAILED: ${e.message}`);
+      res.end(JSON.stringify({ ok: false, error: 'Mail relay error: ' + e.message }));
+    }
+  });
+}
+
+const srv = http.createServer((req, res) => {
+  if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    return res.end();
+  }
+  if (req.url === '/api/products') return handleProducts(req, res);
+  if (req.url === '/api/otp-send') return handleOtpSend(req, res);
+  if (req.url === '/api/notify') return handleNotify(req, res);
+
+  const p = decodeURIComponent(req.url.split('?')[0]);
+  let f = p === '/' ? path.join(ROOT, 'index.html') : path.join(ROOT, p);
+  fs.readFile(f, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('404 not found: ' + p); }
+    const ct = MIME[path.extname(f)] || 'application/octet-stream';
+    const noCache = ['.html', '.js'].includes(path.extname(f))
+      ? { 'Cache-Control': 'no-store, max-age=0' } : {};
+    res.writeHead(200, { 'Content-Type': ct, ...noCache });
+    res.end(data);
+  });
+});
+
+srv.listen(process.env.PORT || 8899, () => {
+  console.log('NexaMart serving at http://localhost:' + (process.env.PORT || 8899));
+  console.log('product API ready (GET /api/products)');
+  console.log(nodemailer ? 'mail relay ready (POST /api/otp-send, /api/notify)' : 'WARNING: nodemailer missing — OTP falls back to simulated email');
+});

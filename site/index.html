@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexaMart — Electronics & Home Appliance Store</title>
+<meta name="description" content="NexaMart: shop headphones, laptops, TVs and home appliances at the best price in Bangladesh.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300d4b4'/><stop offset='1' stop-color='%237c6cff'/></linearGradient></defs><rect width='48' height='48' rx='13' fill='url(%23g)'/><path d='M15 33V15l18 18V15' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>">
+</head>
+<body>
+
+<!-- ===== Top bar ===== -->
+<div class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="topbar-left">
+      <span>🚚 Free delivery in Dhaka over <b>৳5,000</b></span>
+      <span class="topbar-hide-m">📞 Hotline: <b>09678-674355</b></span>
+    </div>
+    <div class="topbar-right">
+      <button class="tb-link" data-nav="track">📍 Track Order</button>
+      <button class="tb-link" data-nav="dashboard">My Orders</button>
+      <button class="tb-link" id="tbAccount" data-nav="account">👤 Account</button>
+      <button class="tb-link" data-nav="admin">🛡️ Admin</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Header ===== -->
+<header class="header">
+  <div class="wrap header-inner">
+    <button class="logo" data-nav="shop" aria-label="NexaMart home">
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="30" height="30" fill="none"><path d="M15 33V15l18 18V15" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="logo-text">Nexa<em>Mart</em></span>
+      <small class="logo-tag">electronics · appliances</small>
+    </button>
+
+    <div class="search">
+      <input type="search" id="search" placeholder="Search products, brands, categories…" aria-label="Search">
+      <button id="searchBtn" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0 .7.7l.27-.28v-.79zm.71 2.09A8 8 0 1 1 3 11a8 8 0 0 1 13.21 5.09zm.9-.9l4.4 4.4-1.3 1.3-4.4-4.4 1.3-1.3z"/></svg>
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark / light mode" title="Dark / Light">
+        <span class="icon icon-moon">🌙</span>
+        <span class="knob"></span>
+        <span class="icon icon-sun">☀️</span>
+      </button>
+      <button class="icon-btn account" id="accountBtn" data-nav="account" aria-label="Account">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.7-9 6v2h18v-2c0-3.3-4-6-9-6z"/></svg>
+        <span class="acct-name" id="acctName"></span>
+      </button>
+      <button class="cart-btn" data-nav="cart" aria-label="Open cart">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M7 4h-2l-.6 2H2v2h12V6H7.6L7 4zm2 2h10l-1.4 7H8L9 6zm1.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM4.7 14.5l-.4 2H3v2h12.5a4.5 4.5 0 0 1-.6 1h-8v2h8a2.5 2.5 0 0 0 2.45-3l1.1-5.6a.5.5 0 0 0-.49-.4h-10a.5.5 0 0 0-.49.4H6.2l-1.5-.4z"/></svg>
+        <span class="cart-label">Cart</span>
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== Category nav ===== -->
+<nav class="catnav" id="shopNav">
+  <div class="wrap catnav-inner" id="catNav"></div>
+</nav>
+
+<!-- ===================== VIEWS ===================== -->
+<div class="views" id="views">
+
+  <!-- ===== SHOP ===== -->
+  <section class="view" data-view="shop">
+    <div class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <span class="hero-badge">MEGA SALE · Up to 30% off</span>
+          <h1>Upgrade Your Setup. <span>Own Your Sound.</span></h1>
+          <p>Headphones, laptops, TVs & appliances at prices that make sense. Cash on delivery nationwide.</p>
+          <div class="hero-cta">
+            <button class="btn btn-primary" data-goto="products">Shop Now</button>
+            <button class="btn btn-ghost" data-goto="deals">View Deals</button>
+          </div>
+          <div class="hero-stats">
+            <div><b>350+</b><span>Products in stock</span></div>
+            <div><b>24h</b><span>Fast delivery</span></div>
+            <div><b>100%</b><span>Genuine brands</span></div>
+          </div>
+        </div>
+        <div class="hero-art">
+          <div class="float-card fc1">🎧 <span>Headsets from <b>৳880</b></span></div>
+          <div class="float-card fc2">📺 <span>4K TVs from <b>৳35k</b></span></div>
+          <div class="hero-glow"></div>
+        </div>
+      </div>
+    </div>
+
+    <main class="products" id="products">
+      <div class="wrap">
+        <div class="products-head">
+          <div class="ph-left">
+            <h2 class="section-title" id="gridTitle">All Products</h2>
+            <span class="res-count" id="resCount"></span>
+          </div>
+          <div class="controls">
+            <span class="filter-label">Filter:</span>
+            <select id="sortSel" aria-label="Filter products">
+              <option value="default">Default</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="name">Name: A to Z</option>
+              <option value="discount">Biggest Discount</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" hidden>
+          <div class="empty-ico">🔍</div>
+          <h3>No products found</h3>
+          <p>Try a different search or category.</p>
+        </div>
+        <div class="pager" id="pager"></div>
+      </div>
+    </main>
+
+    <section class="deals" id="deals">
+      <div class="wrap">
+        <h2 class="section-title">🔥 Best Deals This Week</h2>
+        <div class="deals-row" id="dealsRow"></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===== PRODUCT DETAIL ===== -->
+  <section class="view page" data-view="product" hidden>
+    <div class="wrap page-inner detail-page" id="detailBody"></div>
+  </section>
+
+  <!-- ===== CHECKOUT ===== -->
+  <section class="view page" data-view="checkout" hidden>
+    <div class="wrap page-inner">
+      <button class="back" data-nav="shop">← Back to shop</button>
+      <h1 class="page-title">Checkout</h1>
+      <div class="checkout-grid">
+        <form class="checkout-form" id="checkoutForm" novalidate>
+          <div class="field-row">
+            <label>Full Name<span class="inp"><input id="coName" placeholder="Your full name" required></span></label>
+            <label>Phone<span class="inp"><input id="coPhone" type="tel" placeholder="01XXXXXXXXXX" required></span></label>
+          </div>
+          <label>Email Address<span class="inp"><input id="coEmail" type="email" placeholder="you@example.com" required></span></label>
+          <label>Delivery Address<span class="inp"><input id="coAddress" placeholder="House, road, area, landmark" required></span></label>
+          <div class="field-row">
+            <label>City<span class="inp"><input id="coCity" placeholder="Dhaka" required></span></label>
+            <label>Postal Code<span class="inp"><input id="coZip" placeholder="1000"></span></label>
+          </div>
+          <label>Order Notes (optional)<span class="inp"><textarea id="coNote" rows="2" placeholder="Any delivery instructions…"></textarea></span></label>
+          <div class="pay-note">
+            <div class="pay-title">Payment Method</div>
+            <label class="pay-opt">
+              <input type="radio" name="pay" value="cod" checked>
+              <span>💵 <b>Cash on Delivery</b><small>Pay the courier when it arrives</small></span>
+            </label>
+            <label class="pay-opt" id="cardOpt">
+              <input type="radio" name="pay" value="card" id="payCard">
+              <span>💳 <b>Bank Card</b><small>Visa · Mastercard · Amex — advance required on orders over ৳1,00,000</small></span>
+            </label>
+            <div class="pay-adv" id="cardFields" hidden>
+              <div class="pay-adv-note" id="downNote"></div>
+              <div class="pay-brands" id="payBrands">
+                <span class="brand-chip" data-brand="visa">VISA</span>
+                <span class="brand-chip" data-brand="mastercard">MASTERCARD</span>
+                <span class="brand-chip" data-brand="amex">AMEX</span>
+              </div>
+              <div class="field-row">
+                <label>Card Number<span class="inp"><input id="ccNum" inputmode="numeric" autocomplete="cc-number" placeholder="4111 1111 1111 1111" maxlength="19"></span></label>
+                <label>Name on Card<span class="inp"><input id="ccName" autocomplete="cc-name" placeholder="As printed on the card"></span></label>
+              </div>
+              <div class="field-row">
+                <label>Expiry (MM/YY)<span class="inp"><input id="ccExp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5"></span></label>
+                <label>CVV<span class="inp"><input id="ccCvv" inputmode="numeric" autocomplete="cc-csc" type="password" placeholder="•••" maxlength="4"></span></label>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="placeOrderBtn">Place Order</button>
+          <div class="form-err" id="formErr" hidden></div>
+        </form>
+
+        <aside class="order-summary" id="orderSummary"></aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ORDER SUCCESS ===== -->
+  <section class="view page" data-view="success" hidden>
+    <div class="wrap page-inner success-wrap">
+      <div class="success-card" id="successCard"></div>
+    </div>
+  </section>
+
+  <!-- ===== TRACK ===== -->
+  <section class="view page" data-view="track" hidden>
+    <div class="wrap page-inner">
+      <button class="back" data-nav="shop">← Back to shop</button>
+      <h1 class="page-title">📍 Track Your Order</h1>
+      <p class="page-sub">Enter your order number to see where your product is right now.</p>
+      <div class="track-form">
+        <input id="trackInput" placeholder="e.g. NXM-7K2M9…" autocomplete="off">
+        <button id="trackBtn" class="btn btn-primary">Track</button>
+      </div>
+      <div id="trackResult" class="track-result"></div>
+    </div>
+  </section>
+
+  <!-- ===== DASHBOARD ===== -->
+  <section class="view page" data-view="dashboard" hidden>
+    <div class="wrap page-inner">
+      <h1 class="page-title">My Orders</h1>
+      <div id="dashAuth"></div>
+      <div id="dashList"></div>
+    </div>
+  </section>
+
+  <!-- ===== ACCOUNT ===== -->
+  <section class="view page" data-view="account" hidden>
+    <div class="wrap page-inner">
+      <h1 class="page-title">Account</h1>
+      <div id="accountBox"></div>
+    </div>
+  </section>
+
+  <!-- ===== ADMIN PANEL ===== -->
+  <section class="view page" data-view="admin" hidden>
+    <div class="wrap page-inner">
+      <button class="back" data-nav="shop">← Back to shop</button>
+      <h1 class="page-title">🛡️ Admin</h1>
+      <div id="adminBox"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ===== Footer ===== -->
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div class="f-brand">
+      <span class="logo-text">Nexa<em>Mart</em></span>
+      <p>Your one-stop shop for electronics, gaming gear & home appliances. Genuine products, best prices, cash on delivery across Bangladesh.</p>
+      <div class="f-social"><a href="#">f</a><a href="#">𝕏</a><a href="#">in</a><a href="#">▶</a></div>
+    </div>
+    <div>
+      <h4>Shop</h4>
+      <a href="#" data-nav="shop" data-cat="headphones">Headphones</a>
+      <a href="#" data-nav="shop" data-cat="keyboards">Keyboards</a>
+      <a href="#" data-nav="shop" data-cat="tvs">TVs</a>
+      <a href="#" data-nav="shop" data-cat="laptops">Laptops</a>
+    </div>
+    <div>
+      <h4>Support</h4>
+      <a href="#" data-nav="track">Track Order</a>
+      <a href="#" data-nav="dashboard">My Orders</a>
+      <a href="#" data-nav="account">Warranty / Return</a>
+      <a href="#" data-nav="account">Help & FAQ</a>
+    </div>
+    <div>
+      <h4>Company</h4>
+      <a href="#" data-nav="account">About NexaMart</a>
+      <a href="#" data-nav="account">Affiliate Program</a>
+      <a href="#" data-nav="account">Careers</a>
+      <div class="f-pay">
+        <span class="pay-chip">bKash</span><span class="pay-chip">Nagad</span>
+        <span class="pay-chip">Rocket</span><span class="pay-chip">COD</span>
+      </div>
+    </div>
+  </div>
+  <div class="f-bottom"><div class="wrap">© 2026 NexaMart. All rights reserved. · Dhaka, Bangladesh</div></div>
+</footer>
+
+<!-- ===== Cart drawer ===== -->
+<div class="overlay" id="overlay" hidden></div>
+<aside class="cart" id="cart" aria-label="Shopping cart">
+  <div class="cart-head">
+    <h3>🛒 Your Cart</h3>
+    <button id="cartClose" aria-label="Close cart">✕</button>
+  </div>
+  <div class="cart-body" id="cartBody"></div>
+  <div class="cart-foot">
+    <div class="cart-lines">
+      <div class="cart-total"><span>Subtotal</span><b id="cartSub">৳0</b></div>
+      <div class="cart-total small"><span>Delivery</span><b id="cartShip">—</b></div>
+    </div>
+    <button class="btn btn-primary btn-block" id="checkoutBtn">Checkout →</button>
+    <small class="cart-note">Free shipping over ৳5,000 · 7-day easy returns</small>
+  </div>
+</aside>
+
+<!-- ===== Login / Signup modal ===== -->
+<div class="modal" id="authModal" hidden>
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    <div class="modal-logo">
+      <span class="logo-mark mini" aria-hidden="true"><svg viewBox="0 0 48 48" width="16" height="16" fill="none"><path d="M15 33V15l18 18V15" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      Nexa<em>Mart</em>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login" id="tabLogin">Sign In</button>
+      <button class="auth-tab" data-tab="signup" id="tabSignup">Create Account</button>
+    </div>
+
+    <form id="loginForm" class="auth-form">
+      <label>Email<span class="inp"><input type="email" id="liEmail" placeholder="you@example.com" required></span></label>
+      <label>Password<span class="inp"><input type="password" id="liPw" placeholder="••••••" required></span></label>
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      <div class="form-err" id="liErr" hidden></div>
+    </form>
+
+    <form id="signupForm" class="auth-form" hidden>
+      <label>Full Name<span class="inp"><input id="suName" placeholder="Your name" required></span></label>
+      <label>Email<span class="inp"><input type="email" id="suEmail" placeholder="you@example.com" required></span></label>
+      <label>Phone<span class="inp"><input id="suPhone" type="tel" placeholder="01XXXXXXXXXX"></span></label>
+      <label>Password<span class="inp"><input type="password" id="suPw" placeholder="At least 6 characters" required></span></label>
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      <div class="form-err" id="suErr" hidden></div>
+    </form>
+
+    <!-- Email verification (OTP) step — shown right after signup -->
+    <form id="otpForm" class="auth-form" hidden>
+      <div class="otp-intro">
+        <b>Verify your email</b>
+        <p>We sent a 6-digit code to <span id="otpEmail"></span>. Paste the code below to activate your account. It expires in 5 minutes.</p>
+      </div>
+      <label>Verification code<span class="inp"><input id="otpCode" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" style="letter-spacing:.4em;font-weight:700" required></span></label>
+      <button type="submit" class="btn btn-primary btn-block">Verify &amp; Continue</button>
+      <div class="otp-sim" id="otpSim" hidden></div>
+      <button type="button" class="btn btn-ghost btn-sm otp-resend" id="otpResend">Didn't get it? Resend code</button>
+      <div class="form-err" id="otpErr" hidden></div>
+    </form>
+
+    <p class="auth-alt" id="authAlt">New here? <a href="#" id="toSignup">Create an account</a> · Already have one? <a href="#" id="toLogin">Sign in</a></p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" hidden></div>
+
+<script src="products.js?v=3"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+</body>
+</html>

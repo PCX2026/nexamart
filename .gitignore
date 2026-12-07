@@ -1,0 +1,14 @@
+# Dependencies (Render runs `npm install` — never commit node_modules)
+node_modules/
+
+# Mail relay config — contains the real Gmail app password.
+# Locally, create your own mail-config.json (see the comment block in server.js).
+# On Render, do NOT commit it — set the MAIL_CONFIG env var instead.
+mail-config.json
+
+# SQLite database (regenerated from the seed JSONs in scrape/ on boot)
+products.db
+
+# Local scratch
+*.log
+.DS_Store
