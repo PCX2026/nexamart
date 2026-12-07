@@ -12,6 +12,10 @@
 #   PUBLIC_URL            Your live URL, e.g. https://nexamart.onrender.com
 #                          — used for the "Confirm my email" link in OTP emails.
 #                          (Set this to your exact service URL after deploying.)
+#
+# NOTE: the app needs a recent Node for the built-in `node:sqlite` module.
+# In the dashboard, set the service's Node.js version to 24 (Settings →
+# Node.js version). The build will fail on Node < 22.5.
 
 services:
   - type: web
