@@ -93,7 +93,15 @@ const MIME = {
    real inbox, zero setup. A "view inbox" URL is returned in the API response. */
 const CONFIG_PATH = path.join(__dirname, 'mail-config.json');
 function loadMailCfg() {
-  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { return {}; }
+  try {
+    const raw = fs.readFileSync(CONFIG_PATH, 'utf8');
+    return JSON.parse(raw);
+  } catch (e) {
+    console.warn('[mail] WARNING: mail-config.json missing or invalid JSON — ' + e.message +
+      ' → falling back to Ethereal test relay (emails will NOT land in your real inbox). ' +
+      'On Render, check the MAIL_CONFIG environment variable.');
+    return {};
+  }
 }
 
 let cachedTransport = null;
