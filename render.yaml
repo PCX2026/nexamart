@@ -6,12 +6,21 @@
 #
 #   MAIL_CONFIG  (secret)  Full mail-config.json contents as one line. The
 #                          startup command writes it to disk, so the server
-#                          picks up your real Gmail relay without the file
+#                          picks up your real mail relay without the file
 #                          ever being in the repo.
-#                          Format:  {"mode":"smtp","from":"NexaMart <you@gmail.com>","smtp":{"host":"smtp.gmail.com","port":465,"secure":true,"auth":{"user":"you@gmail.com","pass":"XXXX XXXX XXXX XXXX"}}}
-#   PUBLIC_URL            Your live URL, e.g. https://nexamart.onrender.com
+#                          RECOMMENDED for Render (raw SMTP is blocked there —
+#                          use HTTPS modes):
+#                            Gmail API:  {"mode":"gmail","clientId":"...","clientSecret":"...","refreshToken":"...","from":"NexaMart <you@gmail.com>"}
+#                             (get the refreshToken once with: node tools/get-gmail-token.js)
+#                            Brevo:      {"mode":"brevo","apiKey":"xsmtp...","from":"NexaMart <you@gmail.com>"}
+#                          Legacy local-only:
+#                            {"mode":"smtp","from":"NexaMart <you@gmail.com>","smtp":{"host":"smtp.gmail.com","port":465,"secure":true,"auth":{"user":"you@gmail.com","pass":"XXXX XXXX XXXX XXXX"}}}
+#   PUBLIC_URL            Your live URL, e.g. https://nexamart-vrmn.onrender.com
 #                          — used for the "Confirm my email" link in OTP emails.
 #                          (Set this to your exact service URL after deploying.)
+#   GOOGLE_CLIENT_ID      (optional) Google OAuth client id used to verify the
+#                          "Continue with Google" button. The page already
+#                          ships one as a default, but set it here explicitly.
 #
 # NOTE: the app needs a recent Node for the built-in `node:sqlite` module.
 # In the dashboard, set the service's Node.js version to 24 (Settings →

@@ -116,10 +116,79 @@ function loadMailCfg() {
   }
 }
 
+/* ===== Gmail API relay (HTTPS) =====
+   Render blocks outbound raw SMTP (ports 465 AND 587 time out), but HTTPS to
+   Google's REST APIs works. This sends mail through the Gmail API using a
+   one-time OAuth refresh token (scope: gmail.send). Configure with MAIL_CONFIG:
+   {"mode":"gmail","clientId":"...","clientSecret":"...","refreshToken":"...","from":"NexaMart <you@gmail.com>"}
+   clientId/clientSecret can also come from GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET env vars. */
+let gmailTokenCache = null; // { access_token, expires_at }
+async function getGmailAccessToken(cfg) {
+  const clientId = cfg.clientId || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = cfg.clientSecret || process.env.GOOGLE_CLIENT_SECRET;
+  const refreshToken = cfg.refreshToken || process.env.GOOGLE_REFRESH_TOKEN;
+  if (!refreshToken || !clientId || !clientSecret) throw new Error('Gmail mode needs clientId, clientSecret and refreshToken (set in MAIL_CONFIG or GOOGLE_* env vars)');
+  const now = Date.now();
+  if (gmailTokenCache && gmailTokenCache.expires_at > now + 60000) return gmailTokenCache.access_token;
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token', refresh_token: refreshToken,
+      client_id: clientId, client_secret: clientSecret,
+    }),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    let msg; try { const j = JSON.parse(t); msg = j.error_description || j.error; } catch { msg = t.slice(0, 200); }
+    throw new Error('Gmail token refresh failed: ' + msg);
+  }
+  const d = await r.json();
+  gmailTokenCache = { access_token: d.access_token, expires_at: now + (d.expires_in || 3600) * 1000 };
+  return d.access_token;
+}
+function gmailTransport(cfg) {
+  return {
+    via: 'gmail',
+    from: cfg.from || (cfg.fromEmail ? 'NexaMart <' + cfg.fromEmail + '>' : 'NexaMart <no-reply@render.com>'),
+    async sendMail({ to, subject, html, text }) {
+      const token = await getGmailAccessToken(cfg);
+      const boundary = 'nxmbound' + Math.random().toString(36).slice(2);
+      const raw =
+        'From: ' + this.from + '\r\n' +
+        'To: ' + to + '\r\n' +
+        'Subject: ' + String(subject || '').replace(/\r?\n/g, ' ') + '\r\n' +
+        'MIME-Version: 1.0\r\n' +
+        'Content-Type: multipart/alternative; boundary="' + boundary + '"\r\n' +
+        '\r\n' +
+        '--' + boundary + '\r\n' + 'Content-Type: text/plain; charset="utf-8"\r\n\r\n' + (text || '') + '\r\n' +
+        '--' + boundary + '\r\n' + 'Content-Type: text/html; charset="utf-8"\r\n\r\n' + (html || '') + '\r\n' +
+        '--' + boundary + '--\r\n';
+      const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }),
+      });
+      if (!r.ok) {
+        const t = await r.text();
+        let msg; try { const j = JSON.parse(t); msg = (j.error && j.error.message) || t.slice(0, 200); } catch { msg = t.slice(0, 200); }
+        throw new Error('Gmail send failed (' + r.status + '): ' + msg);
+      }
+      const d = await r.json();
+      return { messageId: d.id };
+    },
+  };
+}
+
 let cachedTransport = null;
 async function getTransport() {
-  if (!nodemailer) throw new Error('nodemailer is not installed (run: npm install nodemailer)');
   const cfg = loadMailCfg();
+  /* Gmail API relay — HTTPS, works on Render where raw SMTP is blocked. */
+  if (cfg.mode === 'gmail' && cachedTransport === null) {
+    cachedTransport = gmailTransport(cfg);
+    return cachedTransport;
+  }
+  if (!nodemailer) throw new Error('nodemailer is not installed (run: npm install nodemailer)');
   /* Brevo (ex-Sendinblue) relay — HTTPS API, no outbound SMTP needed.
      Works on Render (raw SMTP is blocked, port 465 AND 587). Free tier:
      300 emails/day, no domain verification required.
@@ -292,6 +361,44 @@ async function handleNotify(req, res) {
   });
 }
 
+/* ===== Google sign-in (Identity Services "credential") verification =====
+   The client's Google button hands us an ID token. We verify it with
+   Google's tokeninfo endpoint (HTTPS — allowed on Render), confirm the
+   audience is OUR client id, and return the verified profile. User records
+   live in the client's localStorage, so the client find-or-creates the
+   account from this response (email is authoritative, already verified by
+   Google). */
+// The client ID is public (embedded in the page anyway) — only the refresh
+// token / client secret are secrets and come from env vars.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '503674591351-uivg9fop3ecqpg1amh66b8sf8hv5397p.apps.googleusercontent.com';
+async function handleGoogleLogin(req, res) {
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  if (!GOOGLE_CLIENT_ID) return res.end(JSON.stringify({ ok: false, error: 'Google sign-in is not configured on this server.' }));
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > 2e4) req.destroy(); });
+  req.on('end', async () => {
+    let d; try { d = JSON.parse(body || '{}'); } catch { return res.end(JSON.stringify({ ok: false, error: 'Bad request.' })); }
+    const idToken = String(d.credential || d.id_token || '');
+    if (!idToken || idToken.split('.').length !== 3) return res.end(JSON.stringify({ ok: false, error: 'No valid Google credential was received.' }));
+    try {
+      const info = await (await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken))).json();
+      if (info.error || info.aud !== GOOGLE_CLIENT_ID) return res.end(JSON.stringify({ ok: false, error: 'This Google sign-in is not valid for this site. Please try again.' }));
+      if (!info.email_verified || !info.email) return res.end(JSON.stringify({ ok: false, error: 'That Google account does not have a verified email.' }));
+      // Claims were just proven genuine via tokeninfo; safe to decode for display fields.
+      let name = '', picture = '';
+      try {
+        const claims = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8'));
+        name = claims.name || ''; picture = claims.picture || '';
+      } catch { /* optional */ }
+      console.log(`[google] sign-in → ${info.email} (verified)`);
+      res.end(JSON.stringify({ ok: true, email: info.email, name, picture, verified: true }));
+    } catch (e) {
+      console.log('[google] sign-in FAILED: ' + e.message);
+      res.end(JSON.stringify({ ok: false, error: 'Google sign-in could not be verified right now. Please try again.' }));
+    }
+  });
+}
+
 const srv = http.createServer((req, res) => {
   if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
     res.writeHead(204, {
@@ -304,6 +411,7 @@ const srv = http.createServer((req, res) => {
   if (req.url === '/api/products') return handleProducts(req, res);
   if (req.url === '/api/otp-send') return handleOtpSend(req, res);
   if (req.url === '/api/notify') return handleNotify(req, res);
+  if (req.url === '/api/google-login') return handleGoogleLogin(req, res);
 
   const p = decodeURIComponent(req.url.split('?')[0]);
   let f = p === '/' ? path.join(ROOT, 'index.html') : path.join(ROOT, p);

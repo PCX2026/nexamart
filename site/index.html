@@ -7,7 +7,7 @@
 <meta name="description" content="NexaMart: shop headphones, laptops, TVs and home appliances at the best price in Bangladesh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300d4b4'/><stop offset='1' stop-color='%237c6cff'/></linearGradient></defs><rect width='48' height='48' rx='13' fill='url(%23g)'/><path d='M15 33V15l18 18V15' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>">
 </head>
 <body>
@@ -313,6 +313,8 @@
       <label>Email<span class="inp"><input type="email" id="liEmail" placeholder="you@example.com" required></span></label>
       <label>Password<span class="inp"><input type="password" id="liPw" placeholder="••••••" required></span></label>
       <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      <div class="auth-divider"><span>or</span></div>
+      <div class="google-btn" id="googleBtnLogin"></div>
       <div class="form-err" id="liErr" hidden></div>
     </form>
 
@@ -322,6 +324,8 @@
       <label>Phone<span class="inp"><input id="suPhone" type="tel" placeholder="01XXXXXXXXXX"></span></label>
       <label>Password<span class="inp"><input type="password" id="suPw" placeholder="At least 6 characters" required></span></label>
       <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      <div class="auth-divider"><span>or</span></div>
+      <div class="google-btn" id="googleBtnSignup"></div>
       <div class="form-err" id="suErr" hidden></div>
     </form>
 
@@ -345,8 +349,9 @@
 <!-- Toast -->
 <div class="toast" id="toast" hidden></div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="products.js?v=3"></script>
 <script src="js/store.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

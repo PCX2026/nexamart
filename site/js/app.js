@@ -989,6 +989,67 @@ document.getElementById('signupForm').addEventListener('submit', async e => {
   beginOtp(r.user.email, r.user.name);
 });
 
+/* ---------- Google sign-in (Identity Services button) ----------
+   The button returns an ID-token credential; we verify it on our own server
+   (POST /api/google-login, checked against Google's tokeninfo endpoint) so a
+   spoofed token can never get in. Users are stored in localStorage, so we
+   find-or-create the account from the verified email. Google already
+   verified the email, so no OTP step. */
+const GOOGLE_CLIENT_ID = '503674591351-uivg9fop3ecqpg1amh66b8sf8hv5397p.apps.googleusercontent.com';
+function googleCredentialCallback(res, errEl) {
+  const cred = res.credential;
+  fetch('/api/google-login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential: cred }),
+  })
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok) return showErr(d.error || 'Google sign-in failed.', errEl);
+      upsertGoogleUser(d).then(user => {
+        if (!user) return;
+        NXM.setSession({ userId: user.id });
+        onAuthed(user, 'Signed in with Google — welcome, ' + user.name.split(' ')[0] + '!');
+      });
+    })
+    .catch(() => showErr('Could not reach the server. Check your connection and try again.', errEl));
+}
+async function upsertGoogleUser(g) {
+  const email = g.email;
+  const users = NXM.users();
+  let u = users.find(x => x.email === email);
+  if (!u) {
+    // Match a Google account whose email matches a Google-linked account by id.
+    u = users.find(x => x.googleId === g.email);
+  }
+  if (!u) {
+    u = {
+      id: 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: g.name || email.split('@')[0], email, phone: '',
+      pw: '', googleId: email, verified: true, createdAt: Date.now(),
+    };
+    users.push(u);
+    NXM.saveUsers(users);
+  }
+  u.verified = true; // Google owns the email; mark it verified
+  NXM.saveUsers(users);
+  return NXM.publicUser(u);
+}
+function initGoogleButtons() {
+  if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: res => googleCredentialCallback(res, document.getElementById('liErr')),
+      auto_select: false,
+      use_one_tap: false,
+    });
+    ['googleBtnLogin', 'googleBtnSignup'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) google.accounts.id.renderButton(el, { theme: 'filled', size: 'large', text: 'continue', width: '300' });
+    });
+  }
+}
+window.addEventListener('load', initGoogleButtons);
+
 /* ---------- email OTP verification ---------- */
 function beginOtp(email, name) {
   switchAuth('signup');
