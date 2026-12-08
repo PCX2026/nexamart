@@ -305,18 +305,19 @@ $('#checkoutBtn').onclick = () => { closeCart(); showView('checkout'); };
 /* ---------- checkout ---------- */
 let pendingCheckout = false;
 
-/* ===== Payment rules (card advance + COD balance) =====
-   Orders over ৳1,00,000 require a 50% card advance, over ৳5,00,000 a 75%
-   advance, and over ৳10,00,000 the full amount (100%) by card. The advance
-   is prepaid (Visa / Mastercard / Amex); any remaining balance stays COD.
-   Orders under ৳1L stay pure COD. */
-const payRule = total =>
-  total >= 1000000 ? { pct: 100, label: '100%', at: '৳10,00,000' } : // over 10 lac
-  total >= 500000  ? { pct: 75,  label: '75%',  at: '৳5,00,000' } :   // over 5 lac
-  total >= 100000  ? { pct: 50,  label: '50%',  at: '৳1,00,000' } :   // over 1 lac
-  { pct: 0, label: '0%', at: '' };
-const advanceFor = total => Math.round(total * payRule(total).pct / 100);
-const balanceFor = total => total - advanceFor(total);
+/* ===== Payment rules =====
+   The buyer always chooses the method: Cash on Delivery or Bank Card, at
+   any order size. With a card they may prepay (advance) any amount from
+   ৳0 up to the full total; the rest is collected on delivery. Orders of
+   ৳1,00,000 (1 lac) or more must be prepaid 100% — card required, no COD. */
+const PAY_FULL_PREPAY_AT = 100000; // 1 lac
+// Chosen advance %: read from the custom-amount input, clamped 0–100. Orders
+// of ৳1,00,000+ are forced to 100% (full prepayment, card required).
+const advancePctOf = total => {
+  const n = document.getElementById('advCustom');
+  const p = n ? (n.value === '' ? 0 : Math.min(100, Math.max(0, +n.value || 0))) : 0;
+  return total >= PAY_FULL_PREPAY_AT ? 100 : p;
+};
 const CARD_LABEL = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex' };
 // e.g. "50% advance (৳5,00,000) by card · balance ৳5,00,000 on delivery"
 const payDesc = o => {
@@ -331,9 +332,9 @@ function cardInputState() {
   const sub = NXM.cartTotal(PRODUCTS);
   const ship = shippingFor(sub);
   const total = sub + ship;
-  const rule = payRule(total);
-  const adv = advanceFor(total);
-  return { total, rule, adv, bal: total - adv, active: items.length > 0 && rule.pct > 0 };
+  const fullPrepay = total >= PAY_FULL_PREPAY_AT;
+  return { total, items: items.length, fullPrepay,
+           adv: fullPrepay ? total : Math.round(total * advancePctOf(total) / 100) };
 }
 
 function bindCardPay() {
@@ -350,12 +351,24 @@ function bindCardPay() {
   document.getElementById('ccCvv').addEventListener('input', e => {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
   });
+  // advance-amount control: preset chips + a free-form % amount
+  const presets = document.getElementById('advPresets');
+  const custom = document.getElementById('advCustom');
+  const setPct = p => {
+    if (custom) custom.value = (p === 0 || p === '') ? '' : String(p);
+    if (presets) presets.querySelectorAll('.adv-chip').forEach(c => c.classList.toggle('on', c.dataset.pct === String(p)));
+    refreshPayOptions();
+  };
+  if (presets) presets.querySelectorAll('.adv-chip').forEach(c => c.addEventListener('click', () => setPct(c.dataset.pct)));
+  if (custom) custom.addEventListener('input', () => {
+    custom.value = custom.value.replace(/[^\d]/g, '').slice(0, 3);
+    const p = custom.value === '' ? '0' : custom.value;
+    if (presets) presets.querySelectorAll('.adv-chip').forEach(c => c.classList.toggle('on', c.dataset.pct === p));
+    refreshPayOptions();
+  });
   // showing/hiding the card fields follows the selected payment method
   document.querySelectorAll('input[name="pay"]').forEach(r => {
-    r.addEventListener('change', () => {
-      const s = cardInputState();
-      document.getElementById('cardFields').hidden = !(r.value === 'card' && r.checked && s.active);
-    });
+    r.addEventListener('change', refreshPayOptions);
   });
 }
 
@@ -365,9 +378,18 @@ function refreshPayOptions() {
   const fields = document.getElementById('cardFields');
   const cardRadio = document.getElementById('payCard');
   const codRadio = document.querySelector('input[name="pay"][value="cod"]');
-  const mandatory = s.active; // an advance is due → card is required, COD not offered
-  opt.classList.toggle('disabled', !mandatory);
-  cardRadio.disabled = !mandatory;
+  const mandatory = s.fullPrepay; // ≥1 lac → 100% prepay, card required, COD not offered
+  const presets = document.getElementById('advPresets');
+  const custom = document.getElementById('advCustom');
+  if (mandatory) {
+    if (presets) { presets.classList.add('locked'); presets.querySelectorAll('.adv-chip').forEach(c => c.classList.toggle('on', c.dataset.pct === '100')); }
+    if (custom) { custom.value = ''; custom.readOnly = true; custom.classList.add('locked'); }
+  } else {
+    if (presets) presets.classList.remove('locked');
+    if (custom) { custom.readOnly = false; custom.classList.remove('locked'); }
+  }
+  opt.classList.toggle('disabled', mandatory);
+  cardRadio.disabled = false;
   if (codRadio) {
     codRadio.disabled = mandatory;
     if (mandatory) {
@@ -378,11 +400,21 @@ function refreshPayOptions() {
   }
   const note = document.getElementById('downNote');
   if (mandatory) {
-    note.innerHTML = s.rule.pct === 100
-      ? `Orders over ${s.rule.at} are paid in full by card. Pay <b>${BDT(s.total)}</b> now — nothing is due on delivery.`
-      : `Orders over ${s.rule.at} require a <b>${s.rule.label} card advance (${BDT(s.adv)})</b>. Pay ${BDT(s.adv)} now · the balance of ${BDT(s.bal)} is paid cash on delivery.`;
+    note.innerHTML = `Orders of ৳1,00,000 or more must be <b>prepaid in full</b>. Pay <b>${BDT(s.total)}</b> by card now — nothing is due on delivery.`;
+  } else {
+    note.innerHTML = `Prepay as much as you like — anything from <b>৳0</b> to <b>${BDT(s.total)}</b> by card. The remaining balance is paid in cash on delivery.`;
   }
-  fields.hidden = !(cardRadio.checked && mandatory);
+  const amt = document.getElementById('advAmount');
+  if (amt) {
+    const pct = advancePctOf(s.total);
+    amt.textContent = pct
+      ? `${pct}% · ${BDT(s.adv)} prepaid · ${BDT(s.total - s.adv)} on delivery`
+      : 'No prepayment · pay the full ' + BDT(s.total) + ' on delivery';
+  }
+  // card details are only needed when the card will actually prepay
+  const ccWrap = document.getElementById('ccWrap');
+  if (ccWrap) ccWrap.style.display = (cardRadio.checked && advancePctOf(s.total) > 0) ? '' : 'none';
+  fields.hidden = !(cardRadio.checked && s.items.length > 0);
 }
 
 function cardBrandOf(num) {
@@ -393,8 +425,6 @@ function cardBrandOf(num) {
   return '';
 }
 function validateCardFields() {
-  const s = cardInputState();
-  if (s.rule.pct === 0) return null;
   const num = document.getElementById('ccNum').value.replace(/\D/g, '');
   const brand = cardBrandOf(num);
   if (!brand) return 'Please pay with a Visa, Mastercard or Amex card.';
@@ -443,7 +473,8 @@ function renderCheckout() {
     <div class="sum-row"><span>Subtotal</span><b>${BDT(sub)}</b></div>
     <div class="sum-row"><span>Delivery</span><b>${ship === 0 ? 'FREE' : BDT(ship)}</b></div>
     <div class="sum-row big"><span>Total</span><b>${BDT(sub + ship)}</b></div>
-    ${ps.active ? `<div class="sum-adv">💳 Orders over ৳1,00,000 need a <b>${ps.rule.label} card advance</b> (${BDT(ps.adv)}). Select Bank Card at checkout to pay it now — the ${ps.rule.pct === 100 ? 'remaining is nil' : `balance of ${BDT(ps.bal)} stays COD`}.</div>` : ''}
+    ${ps.fullPrepay ? `<div class="sum-adv">💳 This order is ৳1,00,000 or more — <b>100% prepayment required</b>. Pay the full ${BDT(ps.total)} by card now; nothing is due on delivery.</div>`
+      : `<div class="sum-adv">💳 You can prepay anything from <b>৳0 to ${BDT(ps.total)}</b> by card — choose your advance amount at checkout; the balance stays cash on delivery.</div>`}
     ${!u ? `<p class="sum-note">💡 You'll be asked to <b>create an account</b> (with email verification) to place this order.</p>` : ''}`;
   refreshPayOptions();
 }
@@ -471,11 +502,13 @@ $('#checkoutForm').addEventListener('submit', async e => {
   const sub = NXM.cartTotal(PRODUCTS);
   const ship = shippingFor(sub);
   const total = sub + ship;
-  const rule = payRule(total);
-  const useCard = document.querySelector('input[name="pay"]:checked')?.value === 'card';
+  const fullPrepay = total >= PAY_FULL_PREPAY_AT;
+  const cardChosen = document.querySelector('input[name="pay"]:checked')?.value === 'card';
+  const pct = fullPrepay ? 100 : advancePctOf(total); // chosen advance % (100 forced at ≥1 lac)
+  let advance = 0;
   let payMethod = 'cod', cardBrand = '', cardLast4 = '';
-  if (useCard) {
-    if (rule.pct === 0) return showErr('Bank card payment is only required for orders over ৳1,00,000 — use Cash on Delivery below.', err);
+  if (cardChosen && pct > 0) {
+    advance = Math.round(total * pct / 100);
     const cardErr = validateCardFields();
     if (cardErr) return showErr(cardErr, err);
     payMethod = 'card';
@@ -483,13 +516,14 @@ $('#checkoutForm').addEventListener('submit', async e => {
     cardBrand = cardBrandOf(digits);
     cardLast4 = digits.slice(-4);
   }
+  // Card chosen with 0% advance means nothing is prepaid → the order settles as plain COD.
   const order = NXM.placeOrder({
     user, name, email, phone, address, city,
     note: v('#coNote'), items, total: sub, shipping: ship,
     payMethod, cardBrand, cardLast4,
-    advance: payMethod === 'card' ? advanceFor(total) : 0,
-    advanceLabel: payMethod === 'card' ? rule.label : '',
-    balance: payMethod === 'card' ? total - advanceFor(total) : total,
+    advance: payMethod === 'card' ? advance : 0,
+    advanceLabel: payMethod === 'card' ? pct + '%' : '',
+    balance: payMethod === 'card' ? total - advance : total,
   });
   sendConfirmationEmail(order); // customer confirmation (real mail relay, fire-and-forget)
   syncCart();
@@ -1308,7 +1342,7 @@ function renderDetail(p) {
           <div><dt>Category</dt><dd>${cName(p.cat)}</dd></div>
           <div><dt>Warranty</dt><dd>${p.warranty ? `${p.warranty} (manufacturing)` : 'Manufacturer warranty'}</dd></div>
           <div><dt>Availability</dt><dd>${p.stock || 'In Stock'}</dd></div>
-          <div><dt>Payment</dt><dd>Cash on Delivery · orders over ৳1L: card advance</dd></div>
+          <div><dt>Payment</dt><dd>Card or Cash on Delivery · prepay 0–100% · orders ≥৳1L: 100% prepay</dd></div>
           <div><dt>Currency</dt><dd>BDT (৳)</dd></div>
         </dl>
       </div>

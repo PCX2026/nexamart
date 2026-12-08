@@ -356,6 +356,24 @@ section{padding:48px 0}
 [data-theme="light"] .brand-chip[data-brand="amex"]{color:#0d8b80}
 .pay-adv .inp{margin-top:8px}
 .pay-adv .field-row{margin-bottom:6px}
+/* advance-amount picker */
+.adv-pick{margin:2px 0 14px}
+.adv-pick-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:9px}
+.adv-pick-label span{font-size:.82rem;font-weight:700}
+.adv-pick-label small{font-size:.74rem;color:var(--accent);font-weight:600;text-align:right}
+.adv-chips{display:flex;flex-wrap:wrap;gap:7px}
+.adv-chip{border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:600 .78rem var(--font);padding:7px 13px;border-radius:999px;cursor:pointer;transition:.15s}
+.adv-chip:hover{border-color:rgba(0,212,180,.4)}
+.adv-chip.on{background:var(--accent);color:#04211d;border-color:var(--accent);font-weight:800}
+.adv-pick .adv-chip:disabled{opacity:.5;cursor:not-allowed}
+.adv-pick .adv-chip:disabled:not(.on){border-color:var(--border);color:var(--muted)}
+#advCustom{width:100%;margin-top:9px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font:600 .88rem var(--font);outline:none;transition:.2s}
+#advCustom:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,180,.13)}
+#advCustom::placeholder{color:var(--muted);opacity:.75}
+#advCustom.locked{opacity:.5;cursor:not-allowed}
+.adv-chips.locked .adv-chip:not(.on){opacity:.4}
+[data-theme="light"] .adv-chip{background:#fff}
+[data-theme="light"] #advCustom{background:#fff}
 .pay-opt.disabled{opacity:.45;cursor:not-allowed}
 .pay-opt.disabled span b{text-decoration:line-through}
 .sum-adv{margin-top:12px;padding:10px 12px;background:rgba(0,212,180,.08);border:1px solid rgba(0,212,180,.25);border-radius:10px;font-size:.78rem;line-height:1.5;color:var(--muted)}

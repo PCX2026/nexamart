@@ -7,7 +7,7 @@
 <meta name="description" content="NexaMart: shop headphones, laptops, TVs and home appliances at the best price in Bangladesh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300d4b4'/><stop offset='1' stop-color='%237c6cff'/></linearGradient></defs><rect width='48' height='48' rx='13' fill='url(%23g)'/><path d='M15 33V15l18 18V15' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>">
 </head>
 <body>
@@ -166,10 +166,24 @@
             </label>
             <label class="pay-opt" id="cardOpt">
               <input type="radio" name="pay" value="card" id="payCard">
-              <span>💳 <b>Bank Card</b><small>Visa · Mastercard · Amex — advance required on orders over ৳1,00,000</small></span>
+              <span>💳 <b>Bank Card</b><small>Visa · Mastercard · Amex — prepay 0–100%, balance on delivery · orders ≥ ৳1,00,000 must be prepaid in full</small></span>
             </label>
             <div class="pay-adv" id="cardFields" hidden>
               <div class="pay-adv-note" id="downNote"></div>
+              <div class="adv-pick" id="advPick">
+                <div class="adv-pick-label">
+                  <span>Advance amount (prepay)</span>
+                  <small id="advAmount"></small>
+                </div>
+                <div class="adv-chips" id="advPresets">
+                  <button type="button" class="adv-chip on" data-pct="0">No advance</button>
+                  <button type="button" class="adv-chip" data-pct="25">25%</button>
+                  <button type="button" class="adv-chip" data-pct="50">50%</button>
+                  <button type="button" class="adv-chip" data-pct="100">Full amount</button>
+                </div>
+                <input id="advCustom" type="text" inputmode="numeric" maxlength="3" placeholder="Custom % (0–100)" aria-label="Custom advance percent">
+              </div>
+              <div id="ccWrap">
               <div class="pay-brands" id="payBrands">
                 <span class="brand-chip" data-brand="visa">VISA</span>
                 <span class="brand-chip" data-brand="mastercard">MASTERCARD</span>
@@ -183,6 +197,7 @@
                 <label>Expiry (MM/YY)<span class="inp"><input id="ccExp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5"></span></label>
                 <label>CVV<span class="inp"><input id="ccCvv" inputmode="numeric" autocomplete="cc-csc" type="password" placeholder="•••" maxlength="4"></span></label>
               </div>
+              </div><!-- /ccWrap -->
             </div>
           </div>
           <button type="submit" class="btn btn-primary btn-block" id="placeOrderBtn">Place Order</button>
@@ -364,6 +379,6 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="products.js?v=3"></script>
 <script src="js/store.js?v=7"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

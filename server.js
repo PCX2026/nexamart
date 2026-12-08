@@ -333,8 +333,8 @@ async function handleNotify(req, res) {
             ? `${b} · ${esc(d.advanceLabel || '')} advance ${esc(d.advance ? '৳' + Number(d.advance).toLocaleString('en-US') : '')} paid · balance ৳${bal.toLocaleString('en-US')} payable on delivery`
             : `${b} · fully prepaid (৳${Number(d.advance || 0).toLocaleString('en-US')})`;
           payNote = bal > 0
-            ? `Your ${esc(d.advanceLabel || 'advance')} of ${esc(d.advance ? '৳' + Number(d.advance).toLocaleString('en-US') : 'the full amount')} was charged to your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''}. The courier will collect the remaining <b>৳${bal.toLocaleString('en-US')}</b> at delivery.`
-            : `Your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''} was charged in full — no balance is due at delivery.`;
+            ? `You selected a ${esc(d.advanceLabel || '')} card prepayment (${esc(d.advance ? '৳' + Number(d.advance).toLocaleString('en-US') : '')}) with your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''}. We'll confirm the prepayment, and the courier will collect the remaining <b>৳${bal.toLocaleString('en-US')}</b> at delivery.`
+            : `You prepaid your order in full with your ${b} card${d.cardLast4 ? ' (•••• ' + esc(d.cardLast4) + ')' : ''} — no balance is due at delivery.`;
         } else {
           payLine = 'Cash on Delivery';
           payNote = 'Pay the courier in cash when your order arrives.';
