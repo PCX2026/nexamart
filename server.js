@@ -92,14 +92,26 @@ const MIME = {
    Without that file it uses Ethereal (a free throwaway test relay) — real SMTP,
    real inbox, zero setup. A "view inbox" URL is returned in the API response. */
 const CONFIG_PATH = path.join(__dirname, 'mail-config.json');
+let envCfgCache = undefined; // undefined = not checked yet
 function loadMailCfg() {
   try {
-    const raw = fs.readFileSync(CONFIG_PATH, 'utf8');
-    return JSON.parse(raw);
+    return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
   } catch (e) {
+    // Deploy fallback (e.g. Render): the mail config can live in the
+    // MAIL_CONFIG env var instead of a file on disk.
+    if (process.env.MAIL_CONFIG) {
+      if (envCfgCache === undefined) {
+        try { envCfgCache = JSON.parse(process.env.MAIL_CONFIG); }
+        catch (e2) {
+          envCfgCache = {};
+          console.warn('[mail] WARNING: MAIL_CONFIG env var is not valid JSON — ' + e2.message + ' → falling back to Ethereal test relay.');
+        }
+      }
+      return envCfgCache;
+    }
     console.warn('[mail] WARNING: mail-config.json missing or invalid JSON — ' + e.message +
       ' → falling back to Ethereal test relay (emails will NOT land in your real inbox). ' +
-      'On Render, check the MAIL_CONFIG environment variable.');
+      'On Render, set the MAIL_CONFIG environment variable.');
     return {};
   }
 }
