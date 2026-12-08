@@ -1034,18 +1034,39 @@ async function upsertGoogleUser(g) {
   NXM.saveUsers(users);
   return NXM.publicUser(u);
 }
+function googleErrEl() {
+  // Show errors on whichever tab's form is currently visible.
+  const sf = document.getElementById('signupForm');
+  return (!sf.hidden || !document.getElementById('otpForm').hidden)
+    ? document.getElementById('suErr') : document.getElementById('liErr');
+}
 function initGoogleButtons() {
+  const binds = document.querySelectorAll('.google-btn .gbtn');
   if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
+    // Fed Sign In: a custom button opens Google's sign-in popup directly —
+    // the credential still comes back through the standard callback, which
+    // we verify server-side before trusting it.
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
-      callback: res => googleCredentialCallback(res, document.getElementById('liErr')),
+      callback: res => googleCredentialCallback(res, googleErrEl()),
       auto_select: false,
-      use_one_tap: false,
+      use_fed_signin: true,
     });
-    ['googleBtnLogin', 'googleBtnSignup'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) google.accounts.id.renderButton(el, { theme: 'filled', size: 'large', text: 'continue', width: '300' });
+    binds.forEach(b => {
+      b.setAttribute('role', 'button');
+      b.setAttribute('tabindex', '0');
+      b.addEventListener('click', () => {
+        try { google.accounts.id.openPopup({ size: { width: 456, height: 540 } }); }
+        catch (e) { showErr('Google sign-in could not load. Check your connection and try again.', googleErrEl()); }
+      });
+      b.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); }
+      });
     });
+  } else {
+    // GSI SDK didn't load (offline / blocked) — warn instead of a dead button.
+    binds.forEach(b => b.addEventListener('click', () =>
+      showErr('Google sign-in could not load. Check your connection and try again.', googleErrEl())));
   }
 }
 window.addEventListener('load', initGoogleButtons);
