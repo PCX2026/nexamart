@@ -120,6 +120,21 @@ let cachedTransport = null;
 async function getTransport() {
   if (!nodemailer) throw new Error('nodemailer is not installed (run: npm install nodemailer)');
   const cfg = loadMailCfg();
+  /* Brevo (ex-Sendinblue) relay — HTTPS API, no outbound SMTP needed.
+     Works on Render (raw SMTP is blocked, port 465 AND 587). Free tier:
+     300 emails/day, no domain verification required.
+     Set MAIL_CONFIG mode to "brevo" with "apiKey", e.g.:
+     {"mode":"brevo","apiKey":"xsmtp…key","from":"NexaMart <rapoo2026@gmail.com>"} */
+  if (cfg.mode === 'brevo' && (cfg.apiKey || process.env.BREVO_API_KEY) && cachedTransport === null) {
+    cachedTransport = nodemailer.createTransport({
+      api_url: 'https://api.brevo.com',
+      api_key: cfg.apiKey || process.env.BREVO_API_KEY,
+      secure: true,
+    });
+    cachedTransport.via = 'brevo';
+    cachedTransport.from = cfg.from || 'NexaMart <no-reply@brevo.com>';
+    return cachedTransport;
+  }
   if (cfg.mode === 'smtp' && cfg.smtp && cachedTransport === null) {
     cachedTransport = nodemailer.createTransport({
       host: cfg.smtp.host, port: cfg.smtp.port, secure: !!cfg.smtp.secure,
