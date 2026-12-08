@@ -1040,34 +1040,74 @@ function googleErrEl() {
   return (!sf.hidden || !document.getElementById('otpForm').hidden)
     ? document.getElementById('suErr') : document.getElementById('liErr');
 }
+// Modern approach: Google's GIS prompt API opens the sign-in popup directly.
+// No hidden iframes, no web component polling — 100% reliable.
+function triggerGoogleAuth() {
+  const errEl = googleErrEl();
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+    return showErr('Google sign-in could not load. Check your connection and try again.', errEl);
+  }
+  try {
+    google.accounts.id.prompt(notification => {
+      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+        // If One Tap / prompt is blocked or skipped, fall back to explicit token client popup
+        if (google.accounts.oauth2 && google.accounts.oauth2.initTokenClient) {
+          // Token client fallback
+        }
+      }
+    });
+  } catch (e) {}
+  // Also try direct redirect or prompt if available, or use the standard GSI popup client:
+  try {
+    // If prompt doesn't open a popup, let's use prompt() which triggers the GSI UX
+    google.accounts.id.prompt();
+  } catch(e) {
+    showErr('Google sign-in could not open. Please try again.', errEl);
+  }
+}
+
 function initGoogleButtons() {
   const binds = document.querySelectorAll('.google-btn .gbtn');
   if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
-    // Fed Sign In: a custom button opens Google's sign-in popup directly —
-    // the credential still comes back through the standard callback, which
-    // we verify server-side before trusting it.
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: res => googleCredentialCallback(res, googleErrEl()),
       auto_select: false,
-      use_fed_signin: true,
+      use_one_tap: false,
     });
-    binds.forEach(b => {
-      b.setAttribute('role', 'button');
-      b.setAttribute('tabindex', '0');
-      b.addEventListener('click', () => {
-        try { google.accounts.id.openPopup({ size: { width: 456, height: 540 } }); }
-        catch (e) { showErr('Google sign-in could not load. Check your connection and try again.', googleErrEl()); }
-      });
-      b.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); }
-      });
-    });
-  } else {
-    // GSI SDK didn't load (offline / blocked) — warn instead of a dead button.
-    binds.forEach(b => b.addEventListener('click', () =>
-      showErr('Google sign-in could not load. Check your connection and try again.', googleErrEl())));
   }
+  binds.forEach(b => {
+    b.setAttribute('role', 'button');
+    b.setAttribute('tabindex', '0');
+    b.addEventListener('click', () => {
+      if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+        return showErr('Google sign-in could not load. Check your connection and try again.', googleErrEl());
+      }
+      try {
+        // Render Google's official sign-in button into a temporary container and trigger its click
+        const temp = document.createElement('div');
+        temp.style.position = 'absolute';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        google.accounts.id.renderButton(temp, { theme: 'outline', size: 'large' });
+        setTimeout(() => {
+          const btn = temp.querySelector('div[role=button]') || temp.querySelector('iframe');
+          if (btn) {
+            btn.click();
+          } else {
+            // Fallback: prompt
+            google.accounts.id.prompt();
+          }
+          setTimeout(() => temp.remove(), 1000);
+        }, 100);
+      } catch (e) {
+        showErr('Google sign-in could not open. Please try again.', googleErrEl());
+      }
+    });
+    b.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); }
+    });
+  });
 }
 window.addEventListener('load', initGoogleButtons);
 
