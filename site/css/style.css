@@ -183,6 +183,10 @@ b{font-weight:600}
 .google-btn .gbtn svg{flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.15))}
 [data-theme="light"] .google-btn .gbtn{background:#fff;border-color:#dfe3f0}
 [data-theme="light"] .google-btn .gbtn:hover{box-shadow:0 6px 18px rgba(23,28,70,.12),0 0 0 4px rgba(0,212,180,.07)}
+/* The real GSI button lives in this invisible layer; the custom pill above
+   it triggers it on click. */
+.google-btn .gbtn-frame{position:absolute;inset:0;z-index:0;opacity:0;pointer-events:none;overflow:hidden}
+.google-btn .gbtn-frame google-signin-button{width:300px}
 .hero-stats{display:flex;gap:36px;flex-wrap:wrap}
 .hero-stats div{display:flex;flex-direction:column}
 .hero-stats b{font-family:var(--display);font-size:1.4rem;color:var(--accent)}
@@ -495,17 +499,17 @@ section{padding:48px 0}
 
 /* ===== Modal (auth) ===== */
 .modal{position:fixed;inset:0;background:var(--modal-overlay);backdrop-filter:blur(5px);z-index:150;display:grid;place-items:center;padding:20px;animation:fadeIn .2s}
-.modal-card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:36px 32px 30px;width:100%;max-width:420px;box-shadow:var(--shadow);animation:popIn .35s cubic-bezier(.34,1.56,.64,1)}
-.modal-close{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:10px;font-size:1rem;display:grid;place-items:center;color:var(--muted);transition:.2s}
+.modal-card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:24px 28px 20px;width:100%;max-width:420px;max-height:88vh;overflow-y:auto;box-shadow:var(--shadow);animation:popIn .35s cubic-bezier(.34,1.56,.64,1)}
+.modal-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:10px;font-size:1rem;display:grid;place-items:center;color:var(--muted);transition:.2s}
 .modal-close:hover{background:var(--surface-2);color:var(--text)}
-.modal-logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:1.5rem;margin-bottom:24px;letter-spacing:-.02em}
+.modal-logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:1.35rem;margin-bottom:16px;letter-spacing:-.02em}
 .modal-logo em{font-style:normal;color:var(--accent)}
-.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border-radius:12px;padding:5px;margin-bottom:22px}
-.auth-tab{padding:10px;border-radius:9px;font-size:.85rem;font-weight:700;color:var(--muted);transition:.2s}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border-radius:12px;padding:4px;margin-bottom:16px}
+.auth-tab{padding:8px;border-radius:9px;font-size:.82rem;font-weight:700;color:var(--muted);transition:.2s}
 .auth-tab.active{background:var(--card);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.15)}
-.auth-form{display:grid;gap:4px}
-.auth-form .btn{margin-top:14px}
-.auth-alt{margin-top:18px;font-size:.8rem;color:var(--muted);text-align:center}
+.auth-form{display:grid;gap:2px}
+.auth-form .btn{margin-top:10px}
+.auth-alt{margin-top:12px;font-size:.78rem;color:var(--muted);text-align:center}
 .auth-alt a{color:var(--accent);font-weight:700}
 
 /* ===== Cart drawer ===== */
